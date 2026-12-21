@@ -23,7 +23,7 @@ It is **not affiliated with WiGLE** but exports a WiGLE-compatible CSV by defaul
 - **Repository:** github.com/designer2k2/nearscan
 - **Language:** Kotlin
 - **Min SDK:** 26 (Android 8.0)
-- **Compile SDK:** 36 · **Target SDK:** 36 · **Min SDK:** 26
+- **Compile SDK:** 37 · **Target SDK:** 37 · **Min SDK:** 26
 - **Kotlin:** 2.3.10 (uses `org.jetbrains.kotlin.plugin.compose` — NOT legacy `composeOptions`)
 - **AGP:** 9.1.0 · **KSP:** 2.3.6 · **Hilt:** 2.57.1 (KSP — kapt is incompatible with Kotlin 2.x)
 - **Gradle:** 9.4.0 (AGP 9.x requires Gradle 9.x)
@@ -37,6 +37,9 @@ It is **not affiliated with WiGLE** but exports a WiGLE-compatible CSV by defaul
   in the export tests (now `kotlin.io.path.createTempDirectory`). `kotlinOptions { jvmTarget }`
   was removed from `build.gradle.kts` — AGP 9 derives it from `compileOptions`.
 - compileSdk was bumped 35 → 36 because core-ktx 1.17 / activity-compose 1.12 require it.
+- compileSdk/targetSdk bumped 36 → 37 (2026-12): core-ktx 1.20 and hilt-navigation-compose 1.4 require
+  compileSdk 37. AGP 9.1.0 only lists support up to 36.1, so `android.suppressUnsupportedCompileSdk=37.0`
+  is set in gradle.properties. Not yet device-tested at API 37 behaviour.
 - targetSdk bumped 35 → 36 (2026-09-01) — Play Console now requires new releases to target
   API 36. No code changes were needed: no `screenOrientation` lock in the manifest (so Android
   16's large-screen orientation change is a non-issue), and `enableEdgeToEdge()` was already

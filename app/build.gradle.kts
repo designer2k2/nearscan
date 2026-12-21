@@ -21,12 +21,12 @@ val keystoreProperties = Properties().apply {
 
 android {
     namespace = "at.designer2k2.nearscan"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "at.designer2k2.nearscan"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 5
         versionName = "0.1.4"
 

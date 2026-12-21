@@ -76,6 +76,8 @@ class SettingsDataStore @Inject constructor(
         val MQTT_ENABLED = booleanPreferencesKey("mqtt_enabled")
         val MQTT_BROKER = stringPreferencesKey("mqtt_broker")
         val MQTT_TOPIC = stringPreferencesKey("mqtt_topic")
+        val MQTT_USERNAME = stringPreferencesKey("mqtt_username")
+        val MQTT_PASSWORD = stringPreferencesKey("mqtt_password")
 
         val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val DEDUP = booleanPreferencesKey("dedup_enabled")
@@ -124,6 +126,8 @@ class SettingsDataStore @Inject constructor(
             mqttEnabled = p[Keys.MQTT_ENABLED] ?: defaults.mqttEnabled,
             mqttBroker = p[Keys.MQTT_BROKER] ?: defaults.mqttBroker,
             mqttTopic = p[Keys.MQTT_TOPIC] ?: defaults.mqttTopic,
+            mqttUsername = p[Keys.MQTT_USERNAME] ?: defaults.mqttUsername,
+            mqttPassword = p[Keys.MQTT_PASSWORD] ?: defaults.mqttPassword,
             keepScreenOn = p[Keys.KEEP_SCREEN_ON] ?: defaults.keepScreenOn,
             dedupEnabled = p[Keys.DEDUP] ?: defaults.dedupEnabled,
             captureBleAdvertisingData = p[Keys.CAPTURE_BLE_ADV_DATA] ?: defaults.captureBleAdvertisingData,
@@ -194,6 +198,8 @@ class SettingsDataStore @Inject constructor(
             p[Keys.MQTT_ENABLED] = settings.mqttEnabled
             p[Keys.MQTT_BROKER] = settings.mqttBroker
             p[Keys.MQTT_TOPIC] = settings.mqttTopic
+            p[Keys.MQTT_USERNAME] = settings.mqttUsername
+            p[Keys.MQTT_PASSWORD] = settings.mqttPassword
             p[Keys.KEEP_SCREEN_ON] = settings.keepScreenOn
             p[Keys.DEDUP] = settings.dedupEnabled
             p[Keys.CAPTURE_BLE_ADV_DATA] = settings.captureBleAdvertisingData

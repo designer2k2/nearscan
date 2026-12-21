@@ -7,8 +7,10 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Looper
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
@@ -35,7 +37,14 @@ class LocationHelper @Inject constructor() {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
             ?: return null
 
-        return suspendCancellableCoroutine { cont ->
+        // A provider that is enabled but has no fix (indoors, no network) never calls back; without
+        // a timeout the dialog's "Get GPS fix" spinner would run forever.
+        return withTimeoutOrNull(FIX_TIMEOUT_MS) { awaitFix(lm) }
+    }
+
+    @Suppress("MissingPermission")
+    private suspend fun awaitFix(lm: LocationManager): Location? =
+        suspendCancellableCoroutine { cont ->
             val listener = object : LocationListener {
                 override fun onLocationChanged(location: Location) {
                     lm.removeUpdates(this)
@@ -61,9 +70,13 @@ class LocationHelper @Inject constructor() {
                 return@suspendCancellableCoroutine
             }
 
-            // Return any cached last-known fix immediately; otherwise wait for one live update
+            // Return a recent cached fix immediately (a days-old one could be a different city
+            // and would silently become the logged base location); otherwise wait for one live update
             // from the fastest available provider.
-            val lastKnown = providers.firstNotNullOfOrNull { lm.getLastKnownLocation(it) }
+            val nowNanos = SystemClock.elapsedRealtimeNanos()
+            val lastKnown = providers.firstNotNullOfOrNull { provider ->
+                lm.getLastKnownLocation(provider)?.takeIf { isFresh(it.elapsedRealtimeNanos, nowNanos) }
+            }
             if (lastKnown != null) {
                 cont.resume(lastKnown)
                 return@suspendCancellableCoroutine
@@ -71,6 +84,16 @@ class LocationHelper @Inject constructor() {
 
             lm.requestSingleUpdate(providers.first(), listener, Looper.getMainLooper())
             cont.invokeOnCancellation { lm.removeUpdates(listener) }
+        }
+
+    companion object {
+        const val FIX_TIMEOUT_MS = 20_000L
+        const val MAX_LAST_KNOWN_AGE_MS = 2 * 60_000L
+
+        /** True when a fix taken at [fixElapsedNanos] is recent enough to reuse at [nowNanos]. */
+        fun isFresh(fixElapsedNanos: Long, nowNanos: Long): Boolean {
+            val ageMs = (nowNanos - fixElapsedNanos) / 1_000_000L
+            return ageMs in 0..MAX_LAST_KNOWN_AGE_MS
         }
     }
 }

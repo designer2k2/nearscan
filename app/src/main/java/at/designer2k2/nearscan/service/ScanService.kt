@@ -19,6 +19,7 @@ import at.designer2k2.nearscan.db.BtScanDao
 import at.designer2k2.nearscan.db.BtScanEntity
 import at.designer2k2.nearscan.db.CellScanDao
 import at.designer2k2.nearscan.db.CellScanEntity
+import at.designer2k2.nearscan.db.cellIdentityKey
 import at.designer2k2.nearscan.db.WifiScanDao
 import at.designer2k2.nearscan.db.WifiScanEntity
 import at.designer2k2.nearscan.export.ExportManager
@@ -43,6 +44,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -82,6 +84,8 @@ class ScanService : Service() {
     private val scope = CoroutineScope(SupervisorJob())
     private val jobs = mutableListOf<Job>()
     private val dedupTracker = DedupTracker()
+    private val startClaimed = java.util.concurrent.atomic.AtomicBoolean(false)
+    private var lastAutoExport: java.io.File? = null
 
     // A foreground service alone does not keep the CPU awake once the screen turns off — only an
     // actual PowerManager wake lock does. Without this, the scan loops' delay() timers stall
@@ -143,7 +147,10 @@ class ScanService : Service() {
     }
 
     private fun startScanning() {
-        if (status.value.isRunning) return
+        // isRunning is only set inside the coroutine below, so two quick onStartCommand calls
+        // (START button + Tasker CMD_START) could both pass an isRunning check and launch every
+        // loop twice. This flag is flipped synchronously, before anything is launched.
+        if (!startClaimed.compareAndSet(false, true)) return
 
         jobs += scope.launch {
             val settings = settingsDataStore.settings.first()
@@ -164,43 +171,44 @@ class ScanService : Service() {
                 taskerBroadcaster.reset()
                 dedupTracker.reset()
             }
-            val restoredCounts = if (resuming) {
+            if (resuming) {
+                // Rebuild the sets of already-seen identities from the database so the unique
+                // counters carry on from where the interrupted session left off.
                 withContext(Dispatchers.IO) {
-                    Triple(
-                        runCatching { wifiScanDao.countSince(sessionStart) }.getOrDefault(0),
-                        runCatching { btScanDao.countSince(sessionStart) }.getOrDefault(0),
-                        runCatching { cellScanDao.countSince(sessionStart) }.getOrDefault(0),
-                    )
+                    uniqueWifi.seed(runCatching { wifiScanDao.distinctKeysSince(sessionStart) }.getOrDefault(emptyList()))
+                    uniqueBt.seed(runCatching { btScanDao.distinctKeysSince(sessionStart) }.getOrDefault(emptyList()))
+                    uniqueCell.seed(runCatching { cellScanDao.distinctKeysSince(sessionStart) }.getOrDefault(emptyList()))
                 }
             } else {
-                Triple(0, 0, 0)
+                resetUniqueCounters()
             }
             status.update {
                 it.copy(
                     isRunning = true,
                     sessionStartMs = sessionStart,
-                    wifiCount = restoredCounts.first,
-                    btCount = restoredCounts.second,
-                    cellCount = restoredCounts.third,
+                    wifiCount = uniqueWifi.size,
+                    btCount = uniqueBt.size,
+                    cellCount = uniqueCell.size,
                 )
             }
             if (!resuming) taskerBroadcaster.onScanStarted()
             settingsDataStore.markSessionActive(sessionStart)
 
-            withContext(Dispatchers.IO) {
-                val cutoff = System.currentTimeMillis() - RETENTION_DAYS * MS_PER_DAY
-                runCatching { wifiScanDao.deleteOlderThan(cutoff) }
-                runCatching { btScanDao.deleteOlderThan(cutoff) }
-                runCatching { cellScanDao.deleteOlderThan(cutoff) }
-            }
+            pruneOldRecords()
 
             // Refreshes the notification's elapsed-time stat on its own cadence, independent of
             // scan rounds — otherwise a session running only a slow scan type (e.g. Cell every
             // 300s) would show a stale duration between rounds, which reads as "did it stop?".
             jobs += launch {
+                var lastPrune = System.currentTimeMillis()
                 while (isActive) {
                     delay(10_000)
                     updateNotification()
+                    // Sessions can run for days, so retention can't only be applied at start.
+                    if (System.currentTimeMillis() - lastPrune >= PRUNE_INTERVAL_MS) {
+                        pruneOldRecords()
+                        lastPrune = System.currentTimeMillis()
+                    }
                 }
             }
 
@@ -214,16 +222,25 @@ class ScanService : Service() {
                 }
             }
 
-            // MQTT connect/disconnect reacts live to the enabled flag and broker URL.
+            // MQTT connect/disconnect reacts live to the enabled flag, broker URL and credentials.
+            // The first connect is retried with backoff: Paho's automatic reconnect only kicks in
+            // after one successful connect, so a broker that is down (or the network not up yet)
+            // at session start would otherwise leave MQTT dead for the whole session.
             jobs += launch(Dispatchers.IO) {
                 settingsDataStore.settings
-                    .map { it.mqttEnabled to it.mqttBroker }
+                    .map { MqttConfig(it.mqttEnabled, it.mqttBroker, it.mqttUsername, it.mqttPassword) }
                     .distinctUntilChanged()
-                    .collect { (enabled, broker) ->
-                        if (enabled && broker.isNotBlank()) {
-                            runCatching { mqttClient.connect(broker) }
-                        } else {
+                    .collectLatest { cfg ->
+                        if (!cfg.enabled || cfg.broker.isBlank()) {
                             runCatching { mqttClient.disconnect() }
+                            return@collectLatest
+                        }
+                        var backoffMs = MQTT_RETRY_MIN_MS
+                        while (isActive) {
+                            runCatching { mqttClient.connect(cfg.broker, cfg.username, cfg.password) }
+                            if (mqttClient.isConnected()) break
+                            delay(backoffMs)
+                            backoffMs = (backoffMs * 2).coerceAtMost(MQTT_RETRY_MAX_MS)
                         }
                     }
             }
@@ -246,7 +263,8 @@ class ScanService : Service() {
                     stamped
                 }
                 if (toStore.isNotEmpty()) wifiScanDao.insertAll(toStore)
-                status.update { it.copy(wifiCount = it.wifiCount + stamped.size) }
+                val wifiUnique = uniqueWifi.addAll(stamped.map { it.bssid })
+                status.update { it.copy(wifiCount = wifiUnique) }
                 publishBatch(toStore, extras)
                 updateNotification()
                 taskerBroadcaster.onNewWifi(stamped)
@@ -270,7 +288,8 @@ class ScanService : Service() {
                     stamped
                 }
                 if (toStore.isNotEmpty()) btScanDao.insertAll(toStore)
-                status.update { it.copy(btCount = it.btCount + stamped.size) }
+                val btUnique = uniqueBt.addAll(stamped.map { it.address })
+                status.update { it.copy(btCount = btUnique) }
                 publishBatch(toStore, extras)
                 updateNotification()
                 taskerBroadcaster.onNewBt(stamped)
@@ -294,7 +313,8 @@ class ScanService : Service() {
                     stamped
                 }
                 if (toStore.isNotEmpty()) btScanDao.insertAll(toStore)
-                status.update { it.copy(btCount = it.btCount + stamped.size) }
+                val bleUnique = uniqueBt.addAll(stamped.map { it.address })
+                status.update { it.copy(btCount = bleUnique) }
                 publishBatch(toStore, extras)
                 updateNotification()
                 taskerBroadcaster.onNewBle(stamped)
@@ -314,7 +334,8 @@ class ScanService : Service() {
                 }
                 // Cell records are never deduplicated — cell info changes are always significant.
                 if (stamped.isNotEmpty()) cellScanDao.insertAll(stamped)
-                status.update { it.copy(cellCount = it.cellCount + stamped.size) }
+                val cellUnique = uniqueCell.addAll(stamped.map { it.cellIdentityKey() })
+                status.update { it.copy(cellCount = cellUnique) }
                 publishBatch(stamped, extras)
                 updateNotification()
                 taskerBroadcaster.onNewCell(stamped)
@@ -333,10 +354,22 @@ class ScanService : Service() {
                 val settings = currentSettings
                 val outputDir = exportManager.resolveOutputDir(settings.outputFolder)
                 val file = exportManager.export(settings.exportFormat, outputDir)
+                // Every auto-export is a full snapshot of the database, so the previous one from
+                // this session is redundant — without this a days-long session fills the disk.
+                // Only files this session created are touched, never anything else in the folder.
+                lastAutoExport?.takeIf { it != file }?.let { runCatching { it.delete() } }
+                lastAutoExport = file
                 val count = exportManager.totalRecordCount()
                 taskerBroadcaster.onExportComplete(file, settings.exportFormat.key, count)
             }
         }
+    }
+
+    private suspend fun pruneOldRecords() = withContext(Dispatchers.IO) {
+        val cutoff = System.currentTimeMillis() - RETENTION_DAYS * MS_PER_DAY
+        runCatching { wifiScanDao.deleteOlderThan(cutoff) }
+        runCatching { btScanDao.deleteOlderThan(cutoff) }
+        runCatching { cellScanDao.deleteOlderThan(cutoff) }
     }
 
     /**
@@ -397,6 +430,8 @@ class ScanService : Service() {
         val durationS = if (s.sessionStartMs > 0L) (System.currentTimeMillis() - s.sessionStartMs) / 1000L else 0L
         jobs.forEach { it.cancel() }
         jobs.clear()
+        startClaimed.set(false)
+        lastAutoExport = null
         runCatching { mqttClient.disconnect() }
         taskerBroadcaster.onScanStopped(s.wifiCount, s.btCount, s.cellCount, durationS)
         taskerBroadcaster.reset()
@@ -489,6 +524,8 @@ class ScanService : Service() {
         status.update { ScanStatus() }
     }
 
+    private data class MqttConfig(val enabled: Boolean, val broker: String, val username: String, val password: String)
+
     /** Live scan status snapshot, shared with the UI layer. */
     data class ScanStatus(
         val isRunning: Boolean = false,
@@ -504,8 +541,22 @@ class ScanService : Service() {
         private const val NOTIFICATION_ID_BLOCKED = 1002
         private const val NOTIFICATION_ID_REBOOT = 1003
         private const val RETENTION_DAYS = 30L
+        private const val MQTT_RETRY_MIN_MS = 5_000L
+        private const val MQTT_RETRY_MAX_MS = 60_000L
+        private const val PRUNE_INTERVAL_MS = 6L * 60 * 60 * 1000
         private const val MS_PER_DAY = 24L * 60 * 60 * 1000
         const val ACTION_STOP = "at.designer2k2.nearscan.action.STOP"
+
+        // Static like [status]: resetCounts() is called from outside the service instance.
+        private val uniqueWifi = UniqueCounter()
+        private val uniqueBt = UniqueCounter()
+        private val uniqueCell = UniqueCounter()
+
+        private fun resetUniqueCounters() {
+            uniqueWifi.clear()
+            uniqueBt.clear()
+            uniqueCell.clear()
+        }
 
         private val status = MutableStateFlow(ScanStatus())
         val statusFlow: StateFlow<ScanStatus> = status.asStateFlow()
@@ -549,6 +600,7 @@ class ScanService : Service() {
          * exist.
          */
         fun resetCounts() {
+            resetUniqueCounters()
             status.update { it.copy(wifiCount = 0, btCount = 0, cellCount = 0) }
         }
 

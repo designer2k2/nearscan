@@ -299,7 +299,10 @@ use bounded regardless of how many rows a multi-day session has accumulated. `ge
 each DAO only because `NearScanContentProvider` still uses it for live Tasker queries.
 
 ### 5. MQTT (live, not a file export)
-Publishes JSON payload per scan result to configured broker/topic.
+Publishes JSON payload per scan result to configured broker/topic. Optional username/password;
+use an `ssl://host:8883` broker URL for TLS (Paho's default socket factory). The first connect is
+retried with 5 s → 60 s backoff (Paho's auto-reconnect only applies after one successful connect).
+NaN/Infinity values are emitted as JSON `null` (`jsonFinite`) so payloads always parse.
 Payload example:
 ```json
 {
@@ -563,8 +566,23 @@ system prompt described in Foreground Service above.
 ### Android Scan Throttle Workaround
 On Android 9+ WiFi scan throttling applies. In Developer Options there is a toggle to disable throttling — mention this in the app's help/about section for power users.
 
+### Counters, backup, validation (0.1.5)
+- The live counters (and `SCAN_STOPPED` totals) are **unique** identities per session
+  (`service/UniqueCounter`: BSSID / BT+BLE address / cell MCC-MNC-LAC-CID-tech), not record counts.
+  A resumed session re-seeds them from `distinctKeysSince()`.
+- `ScanService.startScanning()` claims an `AtomicBoolean` synchronously, so two quick starts
+  (button + `CMD_START`) can't launch every loop twice.
+- WiFi: a throttled `startScan()` returns cached results; those are dropped unless their
+  `ScanResult.timestamp` is newer than the newest one already logged (`WifiScanner.isNewScanResult`).
+- Auto-export deletes the previous auto-export file of the same session (each is a full snapshot).
+- `LocationHelper`: 20 s timeout, last-known fix reused only if ≤ 2 min old.
+- `CMD_SET_INTERVAL` accepts 1..300 s; `CMD_SET_LOCATION` rejects NaN/out-of-range coordinates.
+- `res/xml/backup_rules.xml` + `data_extraction_rules.xml` exclude the database and DataStore
+  (MQTT password) from cloud backup / device transfer.
+- A banner on the main screen warns when system Location is off (re-checked on resume).
+
 ### Data Retention ✅ implemented
-Each time a scan session starts (`ScanService.startScanning()`), records older than **30 days**
+Each time a scan session starts (`ScanService.startScanning()`) **and every 6 h while it runs**, records older than **30 days**
 are deleted from all three tables via `dao.deleteOlderThan(cutoff)` (already existed on each DAO,
 was previously dead code — now actually called). Keeps a long-running installation's DB size
 bounded without needing a settings UI for it. Not user-configurable in v1.
@@ -597,6 +615,8 @@ auto_export_interval_min  (int, default 0 = never)
 mqtt_enabled              (boolean, default false)
 mqtt_broker               (string)
 mqtt_topic                (string, default "nearscan/data")
+mqtt_username             (string, default "")  -- blank = anonymous
+mqtt_password             (string, default "")  -- stored in DataStore, excluded from backups
 keep_screen_on            (boolean, default false)
 dedup_enabled             (boolean, default false)
 capture_ble_advertising_data (boolean, default true)  -- BLE service UUIDs + manufacturer data

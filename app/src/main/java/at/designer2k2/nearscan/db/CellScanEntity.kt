@@ -44,3 +44,10 @@ data class CellScanEntity(
     val extraScanDurationMs: Long? = null,
     val extraMemoryAvailableMb: Long? = null,
 )
+
+/**
+ * Identity of a cell for the unique-found counter. Must stay in sync with the SQL expression in
+ * [CellScanDao.distinctKeysSince] (null parts render as empty strings in both).
+ */
+fun CellScanEntity.cellIdentityKey(): String =
+    "${mcc ?: ""}-${mnc ?: ""}-${lac ?: ""}-${cid ?: ""}-${technology ?: ""}"

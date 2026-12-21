@@ -13,9 +13,9 @@ interface WifiScanDao {
     @Query("SELECT COUNT(*) FROM wifi_scans")
     fun count(): Flow<Long>
 
-    /** Used to recompute the session counter after a resumed (not user-stopped) session. */
-    @Query("SELECT COUNT(*) FROM wifi_scans WHERE timestamp >= :since")
-    suspend fun countSince(since: Long): Int
+    /** Distinct BSSIDs since [since], to rebuild the unique-found counter on a resumed session. */
+    @Query("SELECT DISTINCT bssid FROM wifi_scans WHERE timestamp >= :since")
+    suspend fun distinctKeysSince(since: Long): List<String>
 
     @Query("SELECT * FROM wifi_scans ORDER BY timestamp ASC LIMIT :limit OFFSET :offset")
     suspend fun getPage(limit: Int, offset: Int): List<WifiScanEntity>
@@ -39,9 +39,9 @@ interface BtScanDao {
     @Query("SELECT COUNT(*) FROM bt_scans")
     fun count(): Flow<Long>
 
-    /** Used to recompute the session counter after a resumed (not user-stopped) session. */
-    @Query("SELECT COUNT(*) FROM bt_scans WHERE timestamp >= :since")
-    suspend fun countSince(since: Long): Int
+    /** Distinct addresses since [since], to rebuild the unique-found counter on a resumed session. */
+    @Query("SELECT DISTINCT address FROM bt_scans WHERE timestamp >= :since")
+    suspend fun distinctKeysSince(since: Long): List<String>
 
     @Query("SELECT * FROM bt_scans ORDER BY timestamp ASC LIMIT :limit OFFSET :offset")
     suspend fun getPage(limit: Int, offset: Int): List<BtScanEntity>
@@ -65,9 +65,14 @@ interface CellScanDao {
     @Query("SELECT COUNT(*) FROM cell_scans")
     fun count(): Flow<Long>
 
-    /** Used to recompute the session counter after a resumed (not user-stopped) session. */
-    @Query("SELECT COUNT(*) FROM cell_scans WHERE timestamp >= :since")
-    suspend fun countSince(since: Long): Int
+    /**
+     * Distinct cell identities since [since]; must match [cellIdentityKey] exactly.
+     */
+    @Query(
+        "SELECT DISTINCT COALESCE(mcc, '') || '-' || COALESCE(mnc, '') || '-' || COALESCE(lac, '') || '-' || " +
+            "COALESCE(cid, '') || '-' || COALESCE(technology, '') FROM cell_scans WHERE timestamp >= :since",
+    )
+    suspend fun distinctKeysSince(since: Long): List<String>
 
     @Query("SELECT * FROM cell_scans ORDER BY timestamp ASC LIMIT :limit OFFSET :offset")
     suspend fun getPage(limit: Int, offset: Int): List<CellScanEntity>

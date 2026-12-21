@@ -93,4 +93,9 @@
     <string name="wifi_bands">WiFi频段</string>
     <string name="auto_export_off">自动导出：关闭</string>
     <string name="auto_export_every">自动导出：每%1$d分钟</string>
+    <string name="mqtt_username">用户名（可选）</string>
+    <string name="mqtt_password">密码</string>
+    <string name="mqtt_hint">在代理地址中使用 ssl:// 以建立加密连接。</string>
+    <string name="location_off_warning">系统设置中的位置信息已关闭——开启之前，WiFi、蓝牙和蜂窝扫描不会返回任何结果。</string>
+    <string name="location_off_fix">打开位置信息设置</string>
 </resources>

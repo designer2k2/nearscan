@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.location.LocationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -104,6 +105,9 @@ fun MainScreen(
     // never see an in-app signal that Doze can silently pause scanning while stationary/screen-off
     // — the app's core use case.
     var batteryOptimized by remember { mutableStateOf(false) }
+    // With system Location off, WiFi/BT/BLE/cell scans silently return nothing even though every
+    // permission is granted — the counters just sit at 0 with no hint why.
+    var locationOff by remember { mutableStateOf(false) }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -112,6 +116,8 @@ fun MainScreen(
                 }
                 val pm = context.getSystemService(android.os.PowerManager::class.java)
                 batteryOptimized = pm?.isIgnoringBatteryOptimizations(context.packageName) == false
+                val lm = context.getSystemService(android.location.LocationManager::class.java)
+                locationOff = lm != null && !LocationManagerCompat.isLocationEnabled(lm)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -242,6 +248,18 @@ fun MainScreen(
                                 Uri.fromParts("package", context.packageName, null),
                             ),
                         )
+                    },
+                )
+            }
+
+            if (locationOff) {
+                WarningBanner(
+                    text = stringResource(R.string.location_off_warning),
+                    actionLabel = stringResource(R.string.location_off_fix),
+                    onAction = {
+                        runCatching {
+                            context.startActivity(Intent(AndroidSettings.ACTION_LOCATION_SOURCE_SETTINGS))
+                        }
                     },
                 )
             }
@@ -396,6 +414,21 @@ private fun BatteryOptimizationBanner(
     onRequestExemption: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    WarningBanner(
+        text = stringResource(R.string.battery_optimization_warning),
+        actionLabel = stringResource(R.string.battery_optimization_fix),
+        onAction = onRequestExemption,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun WarningBanner(
+    text: String,
+    actionLabel: String,
+    onAction: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
@@ -408,14 +441,14 @@ private fun BatteryOptimizationBanner(
                     tint = MaterialTheme.colorScheme.onErrorContainer,
                 )
                 Text(
-                    text = stringResource(R.string.battery_optimization_warning),
+                    text = text,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onErrorContainer,
                     modifier = Modifier.padding(start = 8.dp),
                 )
             }
-            TextButton(onClick = onRequestExemption) {
-                Text(stringResource(R.string.battery_optimization_fix))
+            TextButton(onClick = onAction) {
+                Text(actionLabel)
             }
         }
     }

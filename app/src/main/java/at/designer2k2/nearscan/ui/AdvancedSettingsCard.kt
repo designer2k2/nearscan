@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
 import at.designer2k2.nearscan.R
@@ -217,6 +218,49 @@ fun AdvancedSettingsCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .semantics { contentDescription = topicLabel },
+                            )
+                            var userText by remember { mutableStateOf(settings.mqttUsername) }
+                            val userLabel = stringResource(R.string.mqtt_username)
+                            OutlinedTextField(
+                                value = userText,
+                                onValueChange = {
+                                    userText = it
+                                    onSettingsChange(settings.copy(mqttUsername = it))
+                                },
+                                label = { Text(userLabel) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    autoCorrectEnabled = false,
+                                    capitalization = KeyboardCapitalization.None,
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .semantics { contentDescription = userLabel },
+                            )
+                            var passText by remember { mutableStateOf(settings.mqttPassword) }
+                            val passLabel = stringResource(R.string.mqtt_password)
+                            OutlinedTextField(
+                                value = passText,
+                                onValueChange = {
+                                    passText = it
+                                    onSettingsChange(settings.copy(mqttPassword = it))
+                                },
+                                label = { Text(passLabel) },
+                                singleLine = true,
+                                visualTransformation = PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Password,
+                                    autoCorrectEnabled = false,
+                                    capitalization = KeyboardCapitalization.None,
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .semantics { contentDescription = passLabel },
+                            )
+                            Text(
+                                stringResource(R.string.mqtt_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }

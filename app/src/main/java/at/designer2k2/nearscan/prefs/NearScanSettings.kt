@@ -53,6 +53,8 @@ data class NearScanSettings(
     val mqttEnabled: Boolean = false,
     val mqttBroker: String = "",
     val mqttTopic: String = "nearscan/data",
+    val mqttUsername: String = "",
+    val mqttPassword: String = "",
 
     // Misc
     val keepScreenOn: Boolean = false,

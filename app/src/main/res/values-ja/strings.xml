@@ -93,4 +93,9 @@
     <string name="wifi_bands">WiFi帯域</string>
     <string name="auto_export_off">自動エクスポート: オフ</string>
     <string name="auto_export_every">自動エクスポート: %1$d分ごと</string>
+    <string name="mqtt_username">ユーザー名（任意）</string>
+    <string name="mqtt_password">パスワード</string>
+    <string name="mqtt_hint">暗号化接続にはブローカーURLに ssl:// を使用してください。</string>
+    <string name="location_off_warning">システム設定で位置情報がオフになっています。オンにするまで、WiFi・Bluetooth・セルのスキャン結果は得られません。</string>
+    <string name="location_off_fix">位置情報設定を開く</string>
 </resources>

@@ -8,8 +8,10 @@ import android.location.LocationManager
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -61,6 +63,7 @@ class LocationHelperTest {
         every { locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) } returns true
         every { locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) } returns false
         val lastKnown: Location = mockk()
+        every { lastKnown.elapsedRealtimeNanos } returns 0L
         every { locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) } returns lastKnown
         val result = helper.getSingleFix(context)
         assertSame(lastKnown, result)
@@ -72,6 +75,7 @@ class LocationHelperTest {
         every { locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) } returns true
         every { locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) } returns true
         val lastKnown: Location = mockk()
+        every { lastKnown.elapsedRealtimeNanos } returns 0L
         every { locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) } returns lastKnown
         helper.getSingleFix(context)
         io.mockk.verify { locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) }
@@ -83,6 +87,7 @@ class LocationHelperTest {
         every { locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) } returns false
         every { locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) } returns true
         val lastKnown: Location = mockk()
+        every { lastKnown.elapsedRealtimeNanos } returns 0L
         every { locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER) } returns lastKnown
         val result = helper.getSingleFix(context)
         assertSame(lastKnown, result)
@@ -95,8 +100,17 @@ class LocationHelperTest {
         every { locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER) } returns true
         every { locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) } returns null
         val lastKnown: Location = mockk()
+        every { lastKnown.elapsedRealtimeNanos } returns 0L
         every { locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER) } returns lastKnown
         val result = helper.getSingleFix(context)
         assertSame(lastKnown, result)
+    }
+
+    @Test
+    fun `last known fix is reusable only when recent`() {
+        val minute = 60_000L * 1_000_000L
+        assertTrue(LocationHelper.isFresh(fixElapsedNanos = 10 * minute, nowNanos = 11 * minute))
+        assertFalse(LocationHelper.isFresh(fixElapsedNanos = 10 * minute, nowNanos = 13 * minute))
+        assertFalse("clock skew / future fix", LocationHelper.isFresh(fixElapsedNanos = 11 * minute, nowNanos = 10 * minute))
     }
 }

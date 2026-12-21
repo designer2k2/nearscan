@@ -93,4 +93,9 @@
     <string name="wifi_bands">Диапазоны WiFi</string>
     <string name="auto_export_off">Автоэкспорт: Выкл</string>
     <string name="auto_export_every">Автоэкспорт: каждые %1$d мин</string>
+    <string name="mqtt_username">Имя пользователя (необязательно)</string>
+    <string name="mqtt_password">Пароль</string>
+    <string name="mqtt_hint">Для шифрованного соединения используйте ssl:// в URL брокера.</string>
+    <string name="location_off_warning">Геолокация отключена в настройках системы — сканирование WiFi, Bluetooth и сотовых сетей ничего не найдёт, пока она не включена.</string>
+    <string name="location_off_fix">Открыть настройки геолокации</string>
 </resources>

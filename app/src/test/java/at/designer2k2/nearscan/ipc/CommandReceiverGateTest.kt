@@ -44,4 +44,24 @@ class CommandReceiverGateTest {
             assertFalse(it, CommandReceiver.isAllowed(it, off))
         }
     }
+
+    @Test
+    fun `interval must be within the slider range`() {
+        assertFalse(CommandReceiver.isValidInterval(0))
+        assertFalse(CommandReceiver.isValidInterval(-5))
+        assertFalse(CommandReceiver.isValidInterval(301))
+        assertTrue(CommandReceiver.isValidInterval(1))
+        assertTrue(CommandReceiver.isValidInterval(300))
+    }
+
+    @Test
+    fun `location must be a real position`() {
+        assertTrue(CommandReceiver.isValidLocation(47.27, 11.40, 574.0))
+        assertTrue(CommandReceiver.isValidLocation(-90.0, 180.0, -430.0))
+        assertFalse(CommandReceiver.isValidLocation(91.0, 11.0, 0.0))
+        assertFalse(CommandReceiver.isValidLocation(47.0, -181.0, 0.0))
+        assertFalse(CommandReceiver.isValidLocation(Double.NaN, 11.0, 0.0))
+        assertFalse(CommandReceiver.isValidLocation(47.0, 11.0, Double.POSITIVE_INFINITY))
+        assertFalse(CommandReceiver.isValidLocation(47.0, 11.0, 1e9))
+    }
 }

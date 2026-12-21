@@ -36,12 +36,15 @@ class WifiScanner @Inject constructor(
         }
 
         val now = System.currentTimeMillis()
+        // Anything already delivered in an earlier round is old news if the radio wasn't actually
+        // scanned again; only a throttled request can hand back such cached results.
+        val previousNewest = newestResultUs
         return withTimeoutOrNull(SCAN_TIMEOUT_MS) {
             suspendCancellableCoroutine { cont ->
                 val receiver = object : BroadcastReceiver() {
                     override fun onReceive(c: Context?, intent: Intent?) {
                         runCatching { context.unregisterReceiver(this) }
-                        if (cont.isActive) cont.resume(currentScanRows(now))
+                        if (cont.isActive) cont.resume(currentScanRows(now, onlyNewerThanUs = null))
                     }
                 }
                 context.registerReceiver(receiver, IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION))
@@ -52,15 +55,19 @@ class WifiScanner @Inject constructor(
                     // results are already cached from the last successful scan instead of an
                     // empty round.
                     runCatching { context.unregisterReceiver(receiver) }
-                    if (cont.isActive) cont.resume(currentScanRows(now))
+                    if (cont.isActive) cont.resume(currentScanRows(now, onlyNewerThanUs = previousNewest))
                 }
             }
         } ?: emptyList()
     }
 
-    private fun currentScanRows(timestamp: Long): List<WifiScanEntity> {
+    // ScanResult.timestamp of the newest result handed out so far (µs since boot).
+    @Volatile private var newestResultUs: Long = 0L
+
+    private fun currentScanRows(timestamp: Long, onlyNewerThanUs: Long?): List<WifiScanEntity> {
         val results = runCatching { wifiManager.scanResults }.getOrDefault(emptyList())
-        return results.map { r ->
+        results.maxOfOrNull { it.timestamp }?.let { newestResultUs = maxOf(newestResultUs, it) }
+        return results.filter { isNewScanResult(it.timestamp, onlyNewerThanUs) }.map { r ->
             WifiScanEntity(
                 timestamp = timestamp,
                 latitude = null,
@@ -91,7 +98,16 @@ class WifiScanner @Inject constructor(
         else -> "6"
     }
 
-    private companion object {
-        const val SCAN_TIMEOUT_MS = 8_000L
+    companion object {
+        private const val SCAN_TIMEOUT_MS = 8_000L
+
+        /**
+         * Android 9+ throttles to 4 scans per 2 minutes, so with the default 10 s interval most
+         * requests are refused and [WifiManager.getScanResults] returns the cached list again.
+         * Logging it again would stamp old observations with the current time. A result counts as
+         * new only if the radio saw it after the newest result we already handed out.
+         */
+        internal fun isNewScanResult(resultTimestampUs: Long, onlyNewerThanUs: Long?): Boolean =
+            onlyNewerThanUs == null || resultTimestampUs > onlyNewerThanUs
     }
 }

@@ -16,10 +16,14 @@ import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence
 class MqttClient @Inject constructor() {
     private var client: org.eclipse.paho.client.mqttv3.MqttClient? = null
     private var currentBroker: String = ""
+    private var currentCredentials: Pair<String, String> = "" to ""
 
-    /** Connects to [brokerUrl]. No-op if already connected to the same broker. */
-    fun connect(brokerUrl: String) {
-        if (isConnected() && currentBroker == brokerUrl) return
+    /**
+     * Connects to [brokerUrl] (`tcp://host:1883`, or `ssl://host:8883` for TLS). Credentials are
+     * optional; blank means anonymous. No-op if already connected with the same settings.
+     */
+    fun connect(brokerUrl: String, username: String = "", password: String = "") {
+        if (isConnected() && currentBroker == brokerUrl && currentCredentials == (username to password)) return
 
         // Tear down any existing connection before opening a new one.
         disconnect()
@@ -39,10 +43,15 @@ class MqttClient @Inject constructor() {
                 // (Doze maintenance window, WiFi roam, broker restart) permanently kills
                 // publishing until the user manually toggles MQTT off and on again.
                 isAutomaticReconnect = true
+                if (username.isNotBlank()) {
+                    userName = username
+                    this.password = password.toCharArray()
+                }
             }
             c.connect(options)
             client = c
             currentBroker = brokerUrl
+            currentCredentials = username to password
         } catch (e: MqttException) {
             Log.e(TAG, "Failed to connect to broker $brokerUrl", e)
             client = null

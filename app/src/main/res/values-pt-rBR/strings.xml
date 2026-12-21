@@ -93,4 +93,9 @@
     <string name="wifi_bands">Bandas WiFi</string>
     <string name="auto_export_off">Exportação automática: Desligada</string>
     <string name="auto_export_every">Exportação automática: a cada %1$d min</string>
+    <string name="mqtt_username">Usuário (opcional)</string>
+    <string name="mqtt_password">Senha</string>
+    <string name="mqtt_hint">Use ssl:// na URL do broker para uma conexão criptografada.</string>
+    <string name="location_off_warning">A localização está desativada nas configurações do sistema — as varreduras de WiFi, Bluetooth e celular não retornam nada até ativá-la.</string>
+    <string name="location_off_fix">Abrir configurações de localização</string>
 </resources>

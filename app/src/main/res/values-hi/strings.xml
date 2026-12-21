@@ -93,4 +93,9 @@
     <string name="wifi_bands">वाईफाई बैंड</string>
     <string name="auto_export_off">ऑटो-एक्सपोर्ट: बंद</string>
     <string name="auto_export_every">ऑटो-एक्सपोर्ट: हर %1$d मिनट</string>
+    <string name="mqtt_username">उपयोगकर्ता नाम (वैकल्पिक)</string>
+    <string name="mqtt_password">पासवर्ड</string>
+    <string name="mqtt_hint">एन्क्रिप्टेड कनेक्शन के लिए ब्रोकर URL में ssl:// का उपयोग करें।</string>
+    <string name="location_off_warning">सिस्टम सेटिंग्स में स्थान बंद है — चालू होने तक WiFi, Bluetooth और सेल स्कैन कुछ नहीं देंगे।</string>
+    <string name="location_off_fix">स्थान सेटिंग्स खोलें</string>
 </resources>

@@ -93,4 +93,9 @@
     <string name="wifi_bands">WiFi 대역</string>
     <string name="auto_export_off">자동 내보내기: 꺼짐</string>
     <string name="auto_export_every">자동 내보내기: %1$d분마다</string>
+    <string name="mqtt_username">사용자 이름(선택)</string>
+    <string name="mqtt_password">비밀번호</string>
+    <string name="mqtt_hint">암호화된 연결을 사용하려면 브로커 URL에 ssl://을 사용하세요.</string>
+    <string name="location_off_warning">시스템 설정에서 위치가 꺼져 있습니다. 켜기 전까지 WiFi, 블루투스, 셀 스캔 결과가 나오지 않습니다.</string>
+    <string name="location_off_fix">위치 설정 열기</string>
 </resources>

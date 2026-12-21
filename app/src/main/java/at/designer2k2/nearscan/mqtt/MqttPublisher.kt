@@ -100,13 +100,13 @@ class MqttPublisher @Inject constructor(
         if (extras == null) return
         extras.batteryLevel?.let { append(",\"battery_level\":").append(it) }
         extras.batteryCharging?.let { append(",\"battery_charging\":").append(it) }
-        extras.batteryTemperature?.let { append(",\"battery_temperature\":").append(it) }
+        extras.batteryTemperature?.let { append(",\"battery_temperature\":").append(jsonNum(it)) }
         extras.screenOn?.let { append(",\"screen_on\":").append(it) }
         extras.mobileDataActive?.let { append(",\"mobile_data_active\":").append(it) }
         extras.activeNetworkType?.let { append(",\"active_network_type\":").append(jsonStr(it)) }
         extras.connectedSsid?.let { append(",\"connected_ssid\":").append(jsonStr(it)) }
-        extras.heading?.let { append(",\"heading\":").append(it) }
-        extras.tilt?.let { append(",\"tilt\":").append(it) }
+        extras.heading?.let { append(",\"heading\":").append(jsonNum(it)) }
+        extras.tilt?.let { append(",\"tilt\":").append(jsonNum(it)) }
         extras.scanDurationMs?.let { append(",\"scan_duration_ms\":").append(it) }
         extras.memoryAvailableMb?.let { append(",\"memory_available_mb\":").append(it) }
     }
@@ -118,7 +118,8 @@ class MqttPublisher @Inject constructor(
             ",\"lon\":${jsonNum(lon)}" +
             ",\"alt\":${jsonNum(alt)}"
 
-    private fun jsonNum(value: Number?): String = value?.toString() ?: "null"
+    // JSON has no NaN/Infinity; emitting them makes the whole payload unparseable downstream.
+    private fun jsonNum(value: Number?): String = jsonFinite(value)
 
     private fun jsonBool(value: Boolean?): String = value?.toString() ?: "null"
 
@@ -139,4 +140,12 @@ class MqttPublisher @Inject constructor(
         sb.append('"')
         return sb.toString()
     }
+}
+
+/** Renders [value] as a JSON number, or `null` for missing/NaN/infinite values. */
+internal fun jsonFinite(value: Number?): String = when {
+    value == null -> "null"
+    value is Double && !value.isFinite() -> "null"
+    value is Float && !value.isFinite() -> "null"
+    else -> value.toString()
 }

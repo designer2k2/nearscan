@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and below. The scan database (it holds a trail of
+     nearby WiFi/BT/cell identifiers plus the user's chosen base location per row) and the DataStore (MQTT password) must not leave
+     the device via cloud backup or adb backup. -->
+<full-backup-content>
+    <exclude domain="database" path="." />
+    <exclude domain="file" path="datastore" />
+    <exclude domain="external" path="." />
+</full-backup-content>

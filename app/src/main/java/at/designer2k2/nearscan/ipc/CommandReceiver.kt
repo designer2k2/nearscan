@@ -88,13 +88,20 @@ class CommandReceiver : BroadcastReceiver() {
         val lat = intent.getFlexibleDouble("lat") ?: return
         val lon = intent.getFlexibleDouble("lon") ?: return
         val alt = intent.getFlexibleDouble("alt") ?: 0.0
+        if (!isValidLocation(lat, lon, alt)) {
+            Log.w(TAG, "Ignoring CMD_SET_LOCATION with out-of-range coordinates")
+            return
+        }
         settingsDataStore.updateLocation(lat, lon, alt)
     }
 
     private suspend fun handleSetInterval(intent: Intent, current: NearScanSettings) {
         val type = intent.getStringExtra("type") ?: return
         val intervalSec = intent.getFlexibleInt("interval_sec") ?: return
-        if (intervalSec <= 0) return
+        if (!isValidInterval(intervalSec)) {
+            Log.w(TAG, "Ignoring CMD_SET_INTERVAL: $intervalSec s is outside $MIN_INTERVAL_SEC..$MAX_INTERVAL_SEC")
+            return
+        }
         val updated = when (type.lowercase()) {
             "wifi" -> current.copy(intervalWifiSec = intervalSec)
             "bt" -> current.copy(intervalBtSec = intervalSec)
@@ -128,6 +135,17 @@ class CommandReceiver : BroadcastReceiver() {
         const val ACTION_CLEAR_DATA = "at.designer2k2.nearscan.CMD_CLEAR_DATA"
 
         private const val TAG = "CommandReceiver"
+
+        const val MIN_INTERVAL_SEC = 1
+        const val MAX_INTERVAL_SEC = 300
+
+        /** Same 1..300 s range as the in-app sliders; 0, negatives or hours-long values are rejected. */
+        fun isValidInterval(sec: Int): Boolean = sec in MIN_INTERVAL_SEC..MAX_INTERVAL_SEC
+
+        /** Rejects NaN/Infinity and values no real position can have (e.g. a swapped lat/lon of 200). */
+        fun isValidLocation(lat: Double, lon: Double, alt: Double): Boolean =
+            lat.isFinite() && lon.isFinite() && alt.isFinite() &&
+                lat in -90.0..90.0 && lon in -180.0..180.0 && alt in -1_000.0..100_000.0
 
         private val ALL_ACTIONS = setOf(
             ACTION_START, ACTION_STOP, ACTION_TOGGLE, ACTION_EXPORT,

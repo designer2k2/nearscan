@@ -63,6 +63,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.navigation.compose.hiltViewModel
 import at.designer2k2.nearscan.R
+import at.designer2k2.nearscan.util.LocalNetworkAccess
 import at.designer2k2.nearscan.util.RequiredPermissions
 import at.designer2k2.nearscan.util.TestLab
 import kotlinx.coroutines.delay
@@ -108,6 +109,11 @@ fun MainScreen(
     // With system Location off, WiFi/BT/BLE/cell scans silently return nothing even though every
     // permission is granted — the counters just sit at 0 with no hint why.
     var locationOff by remember { mutableStateOf(false) }
+    // Bumped when the Android 17 local-network prompt is answered, to re-evaluate the banner.
+    var localNetworkRefresh by remember { mutableStateOf(0) }
+    val localNetworkLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { localNetworkRefresh++ }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -249,6 +255,17 @@ fun MainScreen(
                             ),
                         )
                     },
+                )
+            }
+
+            // Read localNetworkRefresh so the check re-runs once the prompt has been answered.
+            val localNetworkBlocked = localNetworkRefresh >= 0 &&
+                LocalNetworkAccess.needsPermission(context, state.settings.mqttEnabled, state.settings.mqttBroker)
+            if (localNetworkBlocked) {
+                WarningBanner(
+                    text = stringResource(R.string.mqtt_local_network_warning),
+                    actionLabel = stringResource(R.string.mqtt_local_network_fix),
+                    onAction = { localNetworkLauncher.launch(LocalNetworkAccess.PERMISSION) },
                 )
             }
 

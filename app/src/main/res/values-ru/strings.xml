@@ -98,4 +98,6 @@
     <string name="mqtt_hint">Для шифрованного соединения используйте ssl:// в URL брокера.</string>
     <string name="location_off_warning">Геолокация отключена в настройках системы — сканирование WiFi, Bluetooth и сотовых сетей ничего не найдёт, пока она не включена.</string>
     <string name="location_off_fix">Открыть настройки геолокации</string>
+    <string name="mqtt_local_network_warning">Android 17 блокирует подключения к устройствам в локальной сети, пока вы не разрешите это, — ваш MQTT-брокер будет недоступен.</string>
+    <string name="mqtt_local_network_fix">Разрешить доступ к локальной сети</string>
 </resources>

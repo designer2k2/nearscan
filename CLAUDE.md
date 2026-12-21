@@ -23,10 +23,10 @@ It is **not affiliated with WiGLE** but exports a WiGLE-compatible CSV by defaul
 - **Repository:** github.com/designer2k2/nearscan
 - **Language:** Kotlin
 - **Min SDK:** 26 (Android 8.0)
-- **Compile SDK:** 36 · **Target SDK:** 36 · **Min SDK:** 26
-- **Kotlin:** 2.3.10 (uses `org.jetbrains.kotlin.plugin.compose` — NOT legacy `composeOptions`)
-- **AGP:** 9.1.0 · **KSP:** 2.3.6 · **Hilt:** 2.57.1 (KSP — kapt is incompatible with Kotlin 2.x)
-- **Gradle:** 9.4.0 (AGP 9.x requires Gradle 9.x)
+- **Compile SDK:** 37.1 (`compileSdk { version = release(37) { minorApiLevel = 1 } }`; Compose 1.13 needs it) · **Target SDK:** 37 · **Min SDK:** 26
+- **Kotlin:** 2.4.21 (uses `org.jetbrains.kotlin.plugin.compose` — NOT legacy `composeOptions`)
+- **AGP:** 9.5.3 · **KSP:** 2.3.16 · **Hilt:** 2.61 (KSP — kapt is incompatible with Kotlin 2.x)
+- **Gradle:** 9.9.4 (AGP 9.5 needs Gradle 9.9+; upgrade Gradle first with the old AGP — the `wrapper` task can't run under a too-new AGP)
 - **AGP 9 opt-outs** in `gradle.properties`: `android.builtInKotlin=false` + `android.newDsl=false`
   — keep the legacy plugin DSL until Hilt ships a proper AGP 9 built-in-Kotlin-compatible release.
   Deprecated flags, removed in AGP 10; revisit then.
@@ -37,6 +37,18 @@ It is **not affiliated with WiGLE** but exports a WiGLE-compatible CSV by defaul
   in the export tests (now `kotlin.io.path.createTempDirectory`). `kotlinOptions { jvmTarget }`
   was removed from `build.gradle.kts` — AGP 9 derives it from `compileOptions`.
 - compileSdk was bumped 35 → 36 because core-ktx 1.17 / activity-compose 1.12 require it.
+- compileSdk/targetSdk bumped 36 → 37 (2026-12): core-ktx 1.20 and hilt-navigation-compose 1.4 require
+  compileSdk 37. AGP 9.1.0 only lists support up to 36.1, so `android.suppressUnsupportedCompileSdk=37.0`
+  was needed with AGP 9.1; dropped after the AGP 9.5.3 upgrade. Not yet device-tested at API 37 behaviour.
+- Toolchain upgraded 2026-12: Gradle 9.9.4, AGP 9.5.3, Kotlin 2.4.21, Compose BOM 2026.12.00, Hilt 2.61,
+  hilt-navigation-compose 1.4.0. **Kotlin stays on 2.4.x**: Hilt 2.61's metadata reader only supports
+  up to 2.4.0, so Kotlin 2.5.0 fails `hiltJavaCompile`. `android.builtInKotlin=false` / `android.newDsl=false`
+  are still set (deprecated, removed in AGP 10).
+- Targeting 37 makes Android 17 block LAN connections without the runtime permission
+  `ACCESS_LOCAL_NETWORK` (TCP connects just time out). Declared in the manifest; `util/LocalNetworkAccess`
+  decides whether the MQTT broker looks local (RFC 1918 / link-local / `.local` / single-label host)
+  and `MainScreen` shows a banner with a grant button when MQTT is on and the permission is missing.
+  Only requested on API 37+ (apps targeting ≤36 get it implicitly).
 - targetSdk bumped 35 → 36 (2026-09-01) — Play Console now requires new releases to target
   API 36. No code changes were needed: no `screenOrientation` lock in the manifest (so Android
   16's large-screen orientation change is a non-issue), and `enableEdgeToEdge()` was already

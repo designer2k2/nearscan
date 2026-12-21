@@ -98,4 +98,6 @@
     <string name="mqtt_hint">Utilisez ssl:// dans l\'URL du broker pour une connexion chiffrée.</string>
     <string name="location_off_warning">La localisation est désactivée dans les paramètres système : les analyses WiFi, Bluetooth et cellulaires ne renvoient rien tant qu\'elle n\'est pas activée.</string>
     <string name="location_off_fix">Ouvrir les paramètres de localisation</string>
+    <string name="mqtt_local_network_warning">Android 17 bloque les connexions aux appareils de votre réseau local tant que vous ne l\'autorisez pas : votre broker MQTT sera inaccessible.</string>
+    <string name="mqtt_local_network_fix">Autoriser l\'accès au réseau local</string>
 </resources>

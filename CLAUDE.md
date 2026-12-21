@@ -40,6 +40,11 @@ It is **not affiliated with WiGLE** but exports a WiGLE-compatible CSV by defaul
 - compileSdk/targetSdk bumped 36 → 37 (2026-12): core-ktx 1.20 and hilt-navigation-compose 1.4 require
   compileSdk 37. AGP 9.1.0 only lists support up to 36.1, so `android.suppressUnsupportedCompileSdk=37.0`
   is set in gradle.properties. Not yet device-tested at API 37 behaviour.
+- Targeting 37 makes Android 17 block LAN connections without the runtime permission
+  `ACCESS_LOCAL_NETWORK` (TCP connects just time out). Declared in the manifest; `util/LocalNetworkAccess`
+  decides whether the MQTT broker looks local (RFC 1918 / link-local / `.local` / single-label host)
+  and `MainScreen` shows a banner with a grant button when MQTT is on and the permission is missing.
+  Only requested on API 37+ (apps targeting ≤36 get it implicitly).
 - targetSdk bumped 35 → 36 (2026-09-01) — Play Console now requires new releases to target
   API 36. No code changes were needed: no `screenOrientation` lock in the manifest (so Android
   16's large-screen orientation change is a non-issue), and `enableEdgeToEdge()` was already

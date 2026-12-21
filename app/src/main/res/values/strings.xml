@@ -108,4 +108,6 @@
     <string name="mqtt_hint">Use ssl:// in the broker URL for an encrypted connection.</string>
     <string name="location_off_warning">Location is turned off in system settings — WiFi, Bluetooth and cell scans return nothing until it is on.</string>
     <string name="location_off_fix">Open location settings</string>
+    <string name="mqtt_local_network_warning">Android 17 blocks connections to devices on your local network until you allow it — your MQTT broker won\'t be reachable.</string>
+    <string name="mqtt_local_network_fix">Allow local network access</string>
 </resources>

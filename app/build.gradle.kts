@@ -21,7 +21,10 @@ val keystoreProperties = Properties().apply {
 
 android {
     namespace = "at.designer2k2.nearscan"
-    compileSdk = 37
+    // 37.1: Compose 1.13 requires it. targetSdk stays at the major release.
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "at.designer2k2.nearscan"

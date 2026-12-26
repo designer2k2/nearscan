@@ -1,0 +1,9 @@
+Fixes and Android 17:
+
+* Fixed a crash during WiFi scanning when Android throttles scans
+* SQLite export no longer comes out empty
+* WiGLE CSV: cell rows follow the 1.6 format, names with commas are quoted
+* Tasker broadcasts and data provider now need "Accept automation commands"
+* MQTT: switching off really disconnects; tcp:// is optional in the broker URL
+* Back on the Help screen returns to the main screen
+* Unique counters, location-off warning, MQTT login, Android 17 support

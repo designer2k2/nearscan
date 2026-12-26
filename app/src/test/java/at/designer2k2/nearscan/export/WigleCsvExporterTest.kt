@@ -182,6 +182,17 @@ class WigleCsvExporterTest {
         assertEquals("310260_8514_47108", WigleCsvExporter.cellMac(310, 260, 8514, 47108L))
         assertEquals("23201_100_12345", WigleCsvExporter.cellMac(232, 1, 100, 12345L))
         assertEquals("_100_", WigleCsvExporter.cellMac(null, null, 100, null))
+        assertEquals("23201__7", WigleCsvExporter.cellMac(232, 1, -1, 7L)) // -1 = LAC unavailable
+    }
+
+    @Test
+    fun `cells the modem reports without MCC MNC or CID are left out of the WiGLE export`() {
+        val serving = makeCellEntity()
+        val neighbour = makeCellEntity().copy(mcc = null, mnc = null, lac = -1)
+        val noCid = makeCellEntity().copy(cid = null)
+        coEvery { cellScanDao.getPage(any(), any()) } returns listOf(serving, neighbour, noCid)
+        val file = runBlocking { exporter.export(outputDir) }
+        assertEquals(1, lines(file).drop(2).size)
     }
 
     @Test

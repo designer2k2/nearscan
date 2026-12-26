@@ -597,7 +597,7 @@ On Android 9+ WiFi scan throttling applies. In Developer Options there is a togg
 - SQLite export runs `PRAGMA wal_checkpoint(TRUNCATE)` before copying `nearscan.db` (rows live in the
   `-wal` file until checkpointed; without it the dump could be empty).
 - WiGLE CSV cell rows follow the 1.6 spec: MAC = `<MCC><MNC>_<LAC>_<CID>` (MNC zero-padded to 2 digits),
-  SSID/Channel empty; text fields are CSV-quoted (`csvField()`, shared with the custom CSV exporter).
+  SSID/Channel empty; cells the modem reports without MCC/MNC/CID (typical for neighbours) are skipped in this export only (they'd give a useless MAC like `_-1_52637`); text fields are CSV-quoted (`csvField()`, shared with the custom CSV exporter).
 - Outgoing Tasker broadcasts (`TaskerBroadcaster.enabled`) and the ContentProvider are gated by the same
   "Accept automation commands" switch as incoming commands: they leak BSSIDs and coordinates to any app
   (the provider permission is normal-level). Off → no broadcasts, empty provider cursors.

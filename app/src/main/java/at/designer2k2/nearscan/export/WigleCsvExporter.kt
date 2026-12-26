@@ -80,6 +80,10 @@ class WigleCsvExporter @Inject constructor(
             }
 
             forEachPage({ limit, offset -> cellScanDao.getPage(limit, offset) }) { r ->
+                // Neighbour cells often come without MCC/MNC/CID from the modem; WiGLE keys cells by
+                // those, so such a row would only produce an unusable MAC like "_-1_52637". They stay
+                // in the custom CSV / GeoJSON / database exports.
+                if (r.mcc == null || r.mnc == null || r.cid == null) return@forEachPage
                 w.appendLine(
                     listOf(
                         cellMac(r.mcc, r.mnc, r.lac, r.cid).csvField(),
@@ -109,7 +113,7 @@ class WigleCsvExporter @Inject constructor(
          * is zero-padded to two digits (a 2-digit MNC arrives from the modem as e.g. `1`).
          */
         internal fun cellMac(mcc: Int?, mnc: Int?, lac: Int?, cid: Long?): String =
-            "${mcc ?: ""}${mnc?.toString()?.padStart(2, '0') ?: ""}_${lac ?: ""}_${cid ?: ""}"
+            "${mcc ?: ""}${mnc?.toString()?.padStart(2, '0') ?: ""}_${lac?.takeIf { it >= 0 } ?: ""}_${cid ?: ""}"
 
         private const val PAGE_SIZE = 2_000
 

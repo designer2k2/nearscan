@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -95,6 +96,9 @@ fun MainScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
+    // HelpScreen is a state toggle inside this composable, not a nav destination, so system Back
+    // would otherwise leave the app instead of returning to the main screen.
+    BackHandler(enabled = showHelp) { showHelp = false }
     if (showHelp) {
         HelpScreen(onBack = { showHelp = false })
         return

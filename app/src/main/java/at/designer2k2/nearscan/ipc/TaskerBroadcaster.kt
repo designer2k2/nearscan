@@ -32,6 +32,14 @@ class TaskerBroadcaster @Inject constructor(
     private val seenCellCids: MutableSet<Long> =
         Collections.newSetFromMap(ConcurrentHashMap())
 
+    /**
+     * Outgoing events carry BSSIDs, device addresses and coordinates and are delivered to every
+     * app with a matching receiver, so they follow the same opt-in as incoming commands ("Accept
+     * automation commands"). Set from the live settings by [at.designer2k2.nearscan.service.ScanService]
+     * and [CommandReceiver]; false until then.
+     */
+    @Volatile var enabled: Boolean = false
+
     /** Clear all seen-sets; call this when a new scan session starts. */
     fun reset() {
         seenBssids.clear()
@@ -123,6 +131,7 @@ class TaskerBroadcaster @Inject constructor(
     }
 
     private fun send(action: String, block: Intent.() -> Unit = {}) {
+        if (!enabled) return
         context.sendBroadcast(Intent(action).apply(block))
     }
 

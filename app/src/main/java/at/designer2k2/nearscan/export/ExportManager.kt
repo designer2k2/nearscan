@@ -23,6 +23,7 @@ class ExportManager @Inject constructor(
     private val wifiScanDao: WifiScanDao,
     private val btScanDao: BtScanDao,
     private val cellScanDao: CellScanDao,
+    private val database: AppDatabase,
 ) {
     /** Generates the requested format, then gzips it — all formats compress well and sessions can get large. */
     suspend fun export(format: ExportFormat, outputDir: File): File {
@@ -61,6 +62,11 @@ class ExportManager @Inject constructor(
     /** Copies the Room database file directly to [outputDir] with a timestamped name. */
     private fun exportSqlite(outputDir: File): File {
         if (!outputDir.exists()) outputDir.mkdirs()
+        // Room runs in WAL mode: recent rows can still sit in nearscan.db-wal, and copying only the
+        // main file then yields a database with few or no tables/rows. Fold the log in first.
+        runCatching {
+            database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
+        }
         val dbFile = context.getDatabasePath(AppDatabase.NAME)
         val target = File(outputDir, "nearscan_db_${System.currentTimeMillis()}.sqlite")
         dbFile.copyTo(target, overwrite = true)

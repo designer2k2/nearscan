@@ -590,6 +590,21 @@ On Android 9+ WiFi scan throttling applies. In Developer Options there is a togg
   (MQTT password) from cloud backup / device transfer.
 - A banner on the main screen warns when system Location is off (re-checked on resume).
 
+### F-Droid review fixes (0.1.5)
+- `util/ResumeOnce` guards every `suspendCancellableCoroutine` that a broadcast receiver and the scan
+  coroutine can both resume (WiFi throttled-`startScan()` path, BT discovery): `cont.isActive` +
+  `resume` isn't atomic and the loser threw `IllegalStateException: Already resumed`, crashing the process.
+- SQLite export runs `PRAGMA wal_checkpoint(TRUNCATE)` before copying `nearscan.db` (rows live in the
+  `-wal` file until checkpointed; without it the dump could be empty).
+- WiGLE CSV cell rows follow the 1.6 spec: MAC = `<MCC><MNC>_<LAC>_<CID>` (MNC zero-padded to 2 digits),
+  SSID/Channel empty; cells the modem reports without MCC/MNC/CID (typical for neighbours) are skipped in this export only (they'd give a useless MAC like `_-1_52637`); text fields are CSV-quoted (`csvField()`, shared with the custom CSV exporter).
+- Outgoing Tasker broadcasts (`TaskerBroadcaster.enabled`) and the ContentProvider are gated by the same
+  "Accept automation commands" switch as incoming commands: they leak BSSIDs and coordinates to any app
+  (the provider permission is normal-level). Off → no broadcasts, empty provider cursors.
+- `MqttClient.disconnect()` forces the client down and `close()`s it (auto-reconnect used to survive a
+  failed disconnect); a broker URL without a scheme is treated as `tcp://` (`normalizeBrokerUrl`).
+- System Back on the Help screen returns to the main screen (`BackHandler`).
+
 ### Data Retention ✅ implemented
 Each time a scan session starts (`ScanService.startScanning()`) **and every 6 h while it runs**, records older than **30 days**
 are deleted from all three tables via `dao.deleteOlderThan(cutoff)` (already existed on each DAO,
@@ -705,6 +720,8 @@ independent intervals (e.g. WiFi every 10s, Cell every 60s), so there's no meani
 all four are simultaneously "done." It fires once after each individual type's cycle, carrying the
 latest cumulative counts for all three counters at that moment — not once per synchronized round.
 
+**Only sent when "Accept automation commands" is on** (they carry BSSIDs/coordinates and reach every app with a matching receiver).
+
 **Implementation:** `ipc/TaskerBroadcaster.kt` — singleton helper injected into `ScanService`; calls `context.sendBroadcast(Intent(action).apply { putExtra(…) })`.
 
 ---
@@ -766,6 +783,8 @@ Read-only `ContentProvider` for Tasker's **Content Query** action or any app usi
 | `.../bt` | `address`, `name`, `rssi`, `lat`, `lon`, `timestamp` | BT Classic + BLE records, newest first |
 | `.../cell` | `mcc`, `mnc`, `cid`, `rssi`, `tech`, `lat`, `lon`, `timestamp` | Cell records, newest first |
 | `.../stats` | `is_running` (0/1), `wifi_total`, `bt_total`, `cell_total`, `duration_s`, `lat`, `lon` | Single-row live session summary |
+
+**The provider returns empty cursors unless "Accept automation commands" is on** (`READ_DATA` is a normal-level permission any app can hold).
 
 **Note:** `selection` / `selectionArgs` are accepted but **not filtered**. `wifi`/`bt`/`cell` return the most recent rows, newest first, bounded by an optional `?limit=` URI query parameter (default 500, capped at 5000) — e.g. `content://at.designer2k2.nearscan.provider/wifi?limit=50`. This replaced an earlier version that loaded and reversed the *entire* table on every query, which didn't scale for multi-day sessions.
 

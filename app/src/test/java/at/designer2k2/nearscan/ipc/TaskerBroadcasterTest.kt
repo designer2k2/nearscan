@@ -29,7 +29,7 @@ class TaskerBroadcasterTest {
     fun setUp() {
         sendCount = 0
         every { context.sendBroadcast(any()) } answers { sendCount++; Unit }
-        broadcaster = TaskerBroadcaster(context)
+        broadcaster = TaskerBroadcaster(context).apply { enabled = true }
     }
 
     private fun wifiEntity(bssid: String = "AA:BB:CC:DD:EE:FF"): WifiScanEntity = WifiScanEntity(
@@ -140,6 +140,16 @@ class TaskerBroadcasterTest {
         broadcaster.onNewBt(emptyList())
         broadcaster.onNewBle(emptyList())
         broadcaster.onNewCell(emptyList())
+        assertEquals(0, sendCount)
+    }
+
+    @Test
+    fun `nothing is broadcast while automation is switched off`() {
+        broadcaster.enabled = false
+        broadcaster.onScanStarted()
+        broadcaster.onNewWifi(listOf(wifiEntity()))
+        broadcaster.onRoundComplete(1, 2, 3)
+        broadcaster.onScanStopped(1, 2, 3, 10L)
         assertEquals(0, sendCount)
     }
 }

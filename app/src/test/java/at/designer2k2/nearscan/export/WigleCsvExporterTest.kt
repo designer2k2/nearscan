@@ -170,7 +170,36 @@ class WigleCsvExporterTest {
         coEvery { cellScanDao.getPage(any(), any()) } returns listOf(makeCellEntity())
         val file = runBlocking { exporter.export(outputDir) }
         val row = lines(file).drop(2).first { it.split(",").last() == "LTE" }
-        assertTrue(row.contains("232-1-12345"))
+        // WiGLE 1.6: MAC is <MCC><MNC>_<LAC>_<CID>; SSID and Channel stay empty (LAC used to leak into Channel).
+        val cols = row.split(",")
+        assertEquals("23201_100_12345", cols[0])
+        assertEquals("", cols[1])
+        assertEquals("", cols[4])
+    }
+
+    @Test
+    fun `cell MAC matches the WiGLE example and pads a short MNC`() {
+        assertEquals("310260_8514_47108", WigleCsvExporter.cellMac(310, 260, 8514, 47108L))
+        assertEquals("23201_100_12345", WigleCsvExporter.cellMac(232, 1, 100, 12345L))
+        assertEquals("_100_", WigleCsvExporter.cellMac(null, null, 100, null))
+        assertEquals("23201__7", WigleCsvExporter.cellMac(232, 1, -1, 7L)) // -1 = LAC unavailable
+    }
+
+    @Test
+    fun `cells the modem reports without MCC MNC or CID are left out of the WiGLE export`() {
+        val serving = makeCellEntity()
+        val neighbour = makeCellEntity().copy(mcc = null, mnc = null, lac = -1)
+        val noCid = makeCellEntity().copy(cid = null)
+        coEvery { cellScanDao.getPage(any(), any()) } returns listOf(serving, neighbour, noCid)
+        val file = runBlocking { exporter.export(outputDir) }
+        assertEquals(1, lines(file).drop(2).size)
+    }
+
+    @Test
+    fun `SSID with a comma or quote is quoted so columns don't shift`() {
+        val file = export(listOf(makeWifiEntity(ssid = "Cafe, \"Free\" WiFi")))
+        val row = lines(file)[2]
+        assertTrue(row, row.startsWith("AA:BB:CC:DD:EE:FF,\"Cafe, \"\"Free\"\" WiFi\","))
     }
 
     @Test

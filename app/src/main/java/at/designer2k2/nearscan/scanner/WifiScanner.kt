@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.net.wifi.WifiManager
 import androidx.core.content.ContextCompat
 import at.designer2k2.nearscan.db.WifiScanEntity
+import at.designer2k2.nearscan.util.ResumeOnce
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -41,10 +42,11 @@ class WifiScanner @Inject constructor(
         val previousNewest = newestResultUs
         return withTimeoutOrNull(SCAN_TIMEOUT_MS) {
             suspendCancellableCoroutine { cont ->
+                val once = ResumeOnce(cont)
                 val receiver = object : BroadcastReceiver() {
                     override fun onReceive(c: Context?, intent: Intent?) {
                         runCatching { context.unregisterReceiver(this) }
-                        if (cont.isActive) cont.resume(currentScanRows(now, onlyNewerThanUs = null))
+                        once.resume(currentScanRows(now, onlyNewerThanUs = null))
                     }
                 }
                 context.registerReceiver(receiver, IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION))
@@ -55,7 +57,7 @@ class WifiScanner @Inject constructor(
                     // results are already cached from the last successful scan instead of an
                     // empty round.
                     runCatching { context.unregisterReceiver(receiver) }
-                    if (cont.isActive) cont.resume(currentScanRows(now, onlyNewerThanUs = previousNewest))
+                    once.resume(currentScanRows(now, onlyNewerThanUs = previousNewest))
                 }
             }
         } ?: emptyList()

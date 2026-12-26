@@ -40,9 +40,9 @@ class WigleCsvExporter @Inject constructor(
             forEachPage({ limit, offset -> wifiScanDao.getPage(limit, offset) }) { r ->
                 w.appendLine(
                     listOf(
-                        r.bssid,
-                        r.ssid ?: "",
-                        r.capabilities ?: "",
+                        r.bssid.csvField(),
+                        r.ssid.csvField(),
+                        r.capabilities.csvField(),
                         dateFormat.format(Date(r.timestamp)),
                         r.channel.toString(),
                         r.frequency.toString(),
@@ -61,8 +61,8 @@ class WigleCsvExporter @Inject constructor(
             forEachPage({ limit, offset -> btScanDao.getPage(limit, offset) }) { r ->
                 w.appendLine(
                     listOf(
-                        r.address,
-                        r.name ?: "",
+                        r.address.csvField(),
+                        r.name.csvField(),
                         "",
                         dateFormat.format(Date(r.timestamp)),
                         "",
@@ -80,13 +80,17 @@ class WigleCsvExporter @Inject constructor(
             }
 
             forEachPage({ limit, offset -> cellScanDao.getPage(limit, offset) }) { r ->
+                // Neighbour cells often come without MCC/MNC/CID from the modem; WiGLE keys cells by
+                // those, so such a row would only produce an unusable MAC like "_-1_52637". They stay
+                // in the custom CSV / GeoJSON / database exports.
+                if (r.mcc == null || r.mnc == null || r.cid == null) return@forEachPage
                 w.appendLine(
                     listOf(
-                        "",
-                        "${r.mcc ?: ""}-${r.mnc ?: ""}-${r.cid ?: ""}",
+                        cellMac(r.mcc, r.mnc, r.lac, r.cid).csvField(),
+                        "", // SSID: operator name, which we don't collect
                         "",
                         dateFormat.format(Date(r.timestamp)),
-                        r.lac?.toString() ?: "",
+                        "", // channel (ARFCN), which we don't collect
                         "", // frequency
                         r.rssi.toString(),
                         r.latitude?.toString() ?: "",
@@ -95,7 +99,7 @@ class WigleCsvExporter @Inject constructor(
                         "", // accuracy
                         "", // RCOIs
                         "", // MfgrId
-                        r.technology ?: "",
+                        r.technology.csvField(),
                     ).joinToString(","),
                 )
             }
@@ -103,11 +107,18 @@ class WigleCsvExporter @Inject constructor(
         return file
     }
 
-    private companion object {
-        const val PAGE_SIZE = 2_000
+    companion object {
+        /**
+         * WiGLE 1.6 cell identifier: `<MCC><MNC>_<LAC/TAC>_<CID>`, e.g. `310260_8514_47108`. The MNC
+         * is zero-padded to two digits (a 2-digit MNC arrives from the modem as e.g. `1`).
+         */
+        internal fun cellMac(mcc: Int?, mnc: Int?, lac: Int?, cid: Long?): String =
+            "${mcc ?: ""}${mnc?.toString()?.padStart(2, '0') ?: ""}_${lac?.takeIf { it >= 0 } ?: ""}_${cid ?: ""}"
+
+        private const val PAGE_SIZE = 2_000
 
         /** Pages through [fetchPage] until a short (or empty) page signals the end. */
-        suspend fun <T> forEachPage(fetchPage: suspend (limit: Int, offset: Int) -> List<T>, action: (T) -> Unit) {
+        private suspend fun <T> forEachPage(fetchPage: suspend (limit: Int, offset: Int) -> List<T>, action: (T) -> Unit) {
             var offset = 0
             while (true) {
                 val page = fetchPage(PAGE_SIZE, offset)
@@ -117,9 +128,19 @@ class WigleCsvExporter @Inject constructor(
             }
         }
 
-        const val PRE_HEADER =
+        private const val PRE_HEADER =
             "WigleWifi-1.6,appRelease=0.1.0,model=NearScan,release=0.1.0,device=NearScan,display=NearScan,board=NearScan,brand=NearScan"
-        const val COLUMN_HEADER =
+        private const val COLUMN_HEADER =
             "MAC,SSID,AuthMode,FirstSeen,Channel,Frequency,RSSI,CurrentLatitude,CurrentLongitude,AltitudeMeters,AccuracyMeters,RCOIs,MfgrId,Type"
+    }
+}
+
+/** Quotes a field for CSV output if it contains a comma, quote, or newline; escapes inner quotes. */
+internal fun String?.csvField(): String {
+    val s = this ?: return ""
+    return if (s.contains(',') || s.contains('"') || s.contains('\n') || s.contains('\r')) {
+        "\"" + s.replace("\"", "\"\"") + "\""
+    } else {
+        s
     }
 }

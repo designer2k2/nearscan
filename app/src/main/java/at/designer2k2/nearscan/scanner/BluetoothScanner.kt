@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import at.designer2k2.nearscan.db.BtScanEntity
 import at.designer2k2.nearscan.util.RequiredPermissions
+import at.designer2k2.nearscan.util.ResumeOnce
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
@@ -42,6 +43,7 @@ class BluetoothScanner @Inject constructor(
 
         return withTimeoutOrNull(DISCOVERY_TIMEOUT_MS) {
             suspendCancellableCoroutine { cont ->
+                val once = ResumeOnce(cont)
                 val receiver = object : BroadcastReceiver() {
                     override fun onReceive(c: Context?, intent: Intent?) {
                         when (intent?.action) {
@@ -70,7 +72,7 @@ class BluetoothScanner @Inject constructor(
 
                             BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> {
                                 runCatching { context.unregisterReceiver(this) }
-                                if (cont.isActive) cont.resume(found.values.toList())
+                                once.resume(found.values.toList())
                             }
                         }
                     }
@@ -89,7 +91,7 @@ class BluetoothScanner @Inject constructor(
 
                 if (!adapter.startDiscovery()) {
                     runCatching { context.unregisterReceiver(receiver) }
-                    if (cont.isActive) cont.resume(emptyList())
+                    once.resume(emptyList())
                 }
             }
         } ?: run {

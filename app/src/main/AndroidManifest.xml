@@ -61,6 +61,12 @@
     <!-- MQTT -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Android 17+: with targetSdk 37, connecting to a LAN address (MQTT broker on the home
+         network) is blocked unless this runtime permission is granted. Requested from the main
+         screen only when MQTT is enabled with a local broker (util/LocalNetworkAccess). Unknown
+         and ignored on older Android versions. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
     <!-- Read active-network transport for the optional "mobile data active" / "network type"
          extra logged fields (ExtraFieldsCollector.readNetwork()). Normal permission. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />

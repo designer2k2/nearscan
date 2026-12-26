@@ -98,4 +98,6 @@
     <string name="mqtt_hint">암호화된 연결을 사용하려면 브로커 URL에 ssl://을 사용하세요.</string>
     <string name="location_off_warning">시스템 설정에서 위치가 꺼져 있습니다. 켜기 전까지 WiFi, 블루투스, 셀 스캔 결과가 나오지 않습니다.</string>
     <string name="location_off_fix">위치 설정 열기</string>
+    <string name="mqtt_local_network_warning">Android 17은 허용하기 전까지 로컬 네트워크 기기와의 연결을 차단하므로 MQTT 브로커에 연결할 수 없습니다.</string>
+    <string name="mqtt_local_network_fix">로컬 네트워크 접근 허용</string>
 </resources>

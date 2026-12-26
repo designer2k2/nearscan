@@ -98,4 +98,6 @@
     <string name="mqtt_hint">在代理地址中使用 ssl:// 以建立加密连接。</string>
     <string name="location_off_warning">系统设置中的位置信息已关闭——开启之前，WiFi、蓝牙和蜂窝扫描不会返回任何结果。</string>
     <string name="location_off_fix">打开位置信息设置</string>
+    <string name="mqtt_local_network_warning">在你允许之前，Android 17 会阻止连接本地网络中的设备，因此无法连接你的 MQTT 代理。</string>
+    <string name="mqtt_local_network_fix">允许访问本地网络</string>
 </resources>

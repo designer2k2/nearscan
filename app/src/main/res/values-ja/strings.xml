@@ -98,4 +98,6 @@
     <string name="mqtt_hint">暗号化接続にはブローカーURLに ssl:// を使用してください。</string>
     <string name="location_off_warning">システム設定で位置情報がオフになっています。オンにするまで、WiFi・Bluetooth・セルのスキャン結果は得られません。</string>
     <string name="location_off_fix">位置情報設定を開く</string>
+    <string name="mqtt_local_network_warning">Android 17 では許可するまでローカルネットワーク上の機器への接続がブロックされ、MQTT ブローカーに接続できません。</string>
+    <string name="mqtt_local_network_fix">ローカルネットワークへのアクセスを許可</string>
 </resources>

@@ -46,6 +46,7 @@ class CommandReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 val settings = settingsDataStore.settings.first()
+                taskerBroadcaster.enabled = settings.automationCommandsEnabled
                 if (!isAllowed(action, settings)) {
                     Log.w(TAG, "Ignoring $action: disabled in Advanced Settings › Automation")
                     return@launch

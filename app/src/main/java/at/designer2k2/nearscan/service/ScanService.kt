@@ -155,6 +155,7 @@ class ScanService : Service() {
         jobs += scope.launch {
             val settings = settingsDataStore.settings.first()
             currentSettings = settings
+            taskerBroadcaster.enabled = settings.automationCommandsEnabled
             currentLat = settings.latitude
             currentLon = settings.longitude
             currentAlt = settings.altitude
@@ -216,6 +217,7 @@ class ScanService : Service() {
             jobs += launch {
                 settingsDataStore.settings.collect { s ->
                     currentSettings = s
+                    taskerBroadcaster.enabled = s.automationCommandsEnabled
                     currentLat = s.latitude
                     currentLon = s.longitude
                     currentAlt = s.altitude

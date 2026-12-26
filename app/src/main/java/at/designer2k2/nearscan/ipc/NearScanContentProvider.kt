@@ -62,12 +62,31 @@ class NearScanContentProvider : ContentProvider() {
         selection: String?,
         selectionArgs: Array<out String>?,
         sortOrder: String?,
-    ): Cursor? = when (MATCHER.match(uri)) {
-        CODE_WIFI -> buildWifiCursor(rowLimit(uri))
-        CODE_BT -> buildBtCursor(rowLimit(uri))
-        CODE_CELL -> buildCellCursor(rowLimit(uri))
-        CODE_STATS -> buildStatsCursor()
-        else -> null
+    ): Cursor? {
+        val code = MATCHER.match(uri)
+        if (code == UriMatcher.NO_MATCH) return null
+        // READ_DATA is a normal-level permission any app can hold, so this master switch is the only
+        // thing keeping other apps from reading the scan history. Off → an empty result, not an error.
+        if (!automationEnabled()) {
+            return MatrixCursor(
+                when (code) {
+                    CODE_WIFI -> COLS_WIFI
+                    CODE_BT -> COLS_BT
+                    CODE_CELL -> COLS_CELL
+                    else -> COLS_STATS
+                },
+            )
+        }
+        return when (code) {
+            CODE_WIFI -> buildWifiCursor(rowLimit(uri))
+            CODE_BT -> buildBtCursor(rowLimit(uri))
+            CODE_CELL -> buildCellCursor(rowLimit(uri))
+            else -> buildStatsCursor()
+        }
+    }
+
+    private fun automationEnabled(): Boolean = runBlocking {
+        deps.settingsDataStore().settings.first().automationCommandsEnabled
     }
 
     private fun rowLimit(uri: Uri): Int =

@@ -22,7 +22,12 @@ class MqttClient @Inject constructor() {
      * Connects to [brokerUrl] (`tcp://host:1883`, or `ssl://host:8883` for TLS). Credentials are
      * optional; blank means anonymous. No-op if already connected with the same settings.
      */
-    fun connect(brokerUrl: String, username: String = "", password: String = "") {
+    fun connect(rawBrokerUrl: String, username: String = "", password: String = "") {
+        val brokerUrl = normalizeBrokerUrl(rawBrokerUrl)
+        if (brokerUrl == null) {
+            Log.e(TAG, "Unsupported or empty broker URL: $rawBrokerUrl (use tcp://host:1883 or ssl://host:8883)")
+            return
+        }
         if (isConnected() && currentBroker == brokerUrl && currentCredentials == (username to password)) return
 
         // Tear down any existing connection before opening a new one.
@@ -48,7 +53,12 @@ class MqttClient @Inject constructor() {
                     this.password = password.toCharArray()
                 }
             }
-            c.connect(options)
+            try {
+                c.connect(options)
+            } catch (e: MqttException) {
+                runCatching { c.close() }
+                throw e
+            }
             client = c
             currentBroker = brokerUrl
             currentCredentials = username to password
@@ -63,16 +73,26 @@ class MqttClient @Inject constructor() {
         }
     }
 
-    /** Disconnects the current connection if any, releasing the client. */
+    /**
+     * Disconnects and releases the current client, if any. With automatic reconnect on, a client
+     * that lost its connection keeps retrying in the background, and `disconnect()` throws when
+     * it isn't connected — so a plain try/catch that just dropped the reference left that retry
+     * running, and the app reconnected on its own once the broker came back even after MQTT had
+     * been switched off. Force it down and close it so the reconnect thread really stops.
+     */
     fun disconnect() {
+        val c = client
+        client = null
+        currentBroker = ""
+        currentCredentials = "" to ""
+        if (c == null) return
         try {
-            client?.disconnect()
+            c.disconnect(DISCONNECT_QUIESCE_MS)
         } catch (e: MqttException) {
-            Log.e(TAG, "Error during disconnect", e)
-        } finally {
-            client = null
-            currentBroker = ""
+            Log.w(TAG, "Clean disconnect failed, forcing", e)
+            runCatching { c.disconnectForcibly(DISCONNECT_QUIESCE_MS, DISCONNECT_QUIESCE_MS) }
         }
+        runCatching { c.close() }
     }
 
     /** Publishes [payload] to [topic] at QoS 0, non-retained. No-op when not connected. */
@@ -92,7 +112,24 @@ class MqttClient @Inject constructor() {
 
     fun isConnected(): Boolean = client?.isConnected == true
 
-    private companion object {
-        const val TAG = "MqttClient"
+    companion object {
+        private const val TAG = "MqttClient"
+        private const val DISCONNECT_QUIESCE_MS = 1_000L
+        private val SCHEMES = setOf("tcp", "ssl", "ws", "wss")
+
+        /**
+         * Paho needs a scheme and fails with an opaque error without one, which looked like
+         * "nothing happens" to the user. A bare `host[:port]` is taken as `tcp://`. Returns null for
+         * blank input or a scheme Paho doesn't support.
+         */
+        fun normalizeBrokerUrl(raw: String): String? {
+            val url = raw.trim()
+            if (url.isEmpty()) return null
+            val scheme = url.substringBefore("://", missingDelimiterValue = "").lowercase()
+            if (!url.contains("://")) return "tcp://$url"
+            if (scheme !in SCHEMES) return null
+            if (url.substringAfter("://").isBlank()) return null
+            return url
+        }
     }
 }

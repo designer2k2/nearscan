@@ -179,13 +179,3 @@ class CustomCsvExporter @Inject constructor(
         )
     }
 }
-
-/** Quotes a field for CSV output if it contains a comma, quote, or newline; escapes inner quotes. */
-private fun String?.csvField(): String {
-    val s = this ?: return ""
-    return if (s.contains(',') || s.contains('"') || s.contains('\n') || s.contains('\r')) {
-        "\"" + s.replace("\"", "\"\"") + "\""
-    } else {
-        s
-    }
-}
